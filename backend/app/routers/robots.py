@@ -71,19 +71,20 @@ def controller_disconnect(http_request: Request, robot_id: str) -> ControllerDis
                 message="Controller is already disconnected.",
             )
 
-        del http_request.app.state.robot_sessions[robot_id]
-        if http_request.app.state.robot_session is robot_session:
-            http_request.app.state.robot_session = None
+        with robot_session.write_lock:
+            del http_request.app.state.robot_sessions[robot_id]
+            if http_request.app.state.robot_session is robot_session:
+                http_request.app.state.robot_session = None
 
-        try:
-            robot_session.client.logout()
-        except RWS8Exception as error:
-            logger.warning("Controller logout could not be confirmed: %s", error)
-            return ControllerDisconnectResponse(
-                status=DisconnectStatus.logout_unconfirmed,
-                message="Local connection closed, Controller logout could not be confirmed",
-            )
-        finally:
-            robot_session.client.close()
-        return ControllerDisconnectResponse(status=DisconnectStatus.disconnected,
-                                            message="Controller session closed successfully.")
+            try:
+                robot_session.client.logout()
+            except RWS8Exception as error:
+                logger.warning("Controller logout could not be confirmed: %s", error)
+                return ControllerDisconnectResponse(
+                    status=DisconnectStatus.logout_unconfirmed,
+                    message="Local connection closed, Controller logout could not be confirmed",
+                )
+            finally:
+                robot_session.client.close()
+            return ControllerDisconnectResponse(status=DisconnectStatus.disconnected,
+                                                message="Controller session closed successfully.")

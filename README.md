@@ -107,8 +107,8 @@ reload the dashboard to reconnect it.
 | Directory | Responsibility |
 | --- | --- |
 | Driver-ABB-RWS-8.0 | Bundled Python driver, examples and driver documentation. |
-| backend/app/main.py | Application setup, remaining RAPID endpoints and WebSocket forwarding. |
-| backend/app/routers | Health, connection, identity, disconnection and version routes; other router files are placeholders. |
+| backend/app/main.py | Application setup, legacy write-access status and WebSocket forwarding. |
+| backend/app/routers | Health, connection, identity, disconnection, version and RAPID routes. |
 | backend/app/services | RobotSession groups the client, RobotWare version and a per-session write lock. |
 | backend/app/schemas | API request and response models. |
 | backend/app/exception_handlers.py | Shared mapping of driver errors to HTTP responses. |
@@ -126,11 +126,11 @@ npm run lint
 ```
 
 The dashboard is split into components and hooks. Backend router extraction
-is in progress: RAPID and subscription endpoints still live in `main.py`.
+is in progress: RAPID endpoints now live in `routers/rapid.py`; subscription
+and write-access status endpoints still live in `main.py`.
 
-Only one controller session is supported per backend process. Connect/disconnect
-and write operations still use the application lock; the per-session lock is
-prepared for the next refactor. Multiple robot IDs and command queues are not
+Only one controller session is supported per backend process. Connect/disconnect still use the application lock. RAPID writes and client
+closure use the per-session lock so disconnect waits for an active write. Multiple robot IDs and command queues are not
 implemented.
 
 The connection flow registers a remote control station only for RobotWare 8.
@@ -152,3 +152,9 @@ The ID identifies an in-memory connection and changes after reconnecting.
 Only one connection is allowed while RAPID and WebSocket routes are being
 migrated. The frontend still needs to adopt the new identity/disconnect URLs;
 its previous URLs no longer match these routes.
+
+RAPID HTTP endpoints now use `/controller/{robot_id}/rapid` as their prefix.
+This includes execution state, variable reads/writes, pointer reads/updates,
+reset-pointer, start and stop. A missing session returns 404. The frontend
+still needs to use these ID-based URLs. The WebSocket remains `/ws/rapid`
+until the next migration step.

@@ -1,5 +1,5 @@
 from asyncio import CancelledError, create_task
-from contextlib import contextmanager, suppress
+from contextlib import suppress
 from threading import Lock
 from xml.etree import ElementTree as ET
 from anyio import CancelScope
@@ -13,20 +13,15 @@ from abb_rws_8.exceptions import RWS8Exception
 from app.routers.health import router as health_router
 from app.routers.robots import router as robots_router
 from app.routers.controller import router as controller_router
+from app.routers.rapid import router as rapid_router
 
-from app.schemas.schemas import (
-    RapidExecutionResponse,
-    RapidProgramPointerRequest,
-    RapidProgramPointerResponse,
-    RapidVariableResponse,
-    RapidVariableWriteRequest,
-    WriteAccessStatusResponse,
-)
+from app.schemas.schemas import WriteAccessStatusResponse
 
 app = FastAPI()
 app.include_router(health_router)
 app.include_router(robots_router)
 app.include_router(controller_router)
+app.include_router(rapid_router)
 app.add_exception_handler(RWS8Exception, handle_rws_error)
 app.state.robot_session = None
 app.state.robot_sessions = {}
@@ -51,92 +46,6 @@ def controller_write_access() -> WriteAccessStatusResponse:
         holder_id=holder_id,
         holder_name=holder_name,
     )
-
-
-@app.get("/controller/rapid/execution")
-def rapid_execution() -> RapidExecutionResponse:
-    session = app.state.robot_session
-    if session is None:
-        raise HTTPException(status_code=409, detail="Connect to a controller first")
-
-    robot = session.client
-    state = robot.rapid.get_execution_state()
-    return RapidExecutionResponse(state=state)
-
-@app.get("/controller/rapid/tasks/{task}/program-pointer")
-def rapid_program_pointer(task: str) -> RapidProgramPointerResponse:
-    session = app.state.robot_session
-    if session is None:
-        raise HTTPException(status_code=409, detail="Connect to a controller first")
-
-    robot = session.client
-    module, routine, position = robot.rapid.get_program_pointer(task)
-    return RapidProgramPointerResponse(
-        module=module,
-        routine=routine,
-        position=position,
-    )
-
-@app.get("/controller/rapid/tasks/{task}/modules/{module}/variables/{variable}")
-def rapid_read_variable(task: str, module: str, variable: str) -> RapidVariableResponse:
-    session = app.state.robot_session
-    if session is None:
-        raise HTTPException(status_code=409, detail="Connect to a controller first")
-
-    robot = session.client
-    value = robot.rapid.read_variable(task, module, variable)
-    return RapidVariableResponse(value=value)
-
-@contextmanager
-def rapid_write_access():
-    with app.state.write_lock:
-        session = app.state.robot_session
-        if session is None:
-            raise HTTPException(status_code=409, detail="Connect to a controller first")
-
-        robot = session.client
-        station = robot.control_station
-        station.request_write_access()
-        try:
-            yield robot
-        finally:
-            station.release_write_access()
-
-
-@app.put("/controller/rapid/tasks/{task}/modules/{module}/variables/{variable}", status_code=204)
-def rapid_write_variable(
-    task: str,
-    module: str,
-    variable: str,
-    request: RapidVariableWriteRequest,
-) -> None:
-    with rapid_write_access() as robot:
-        robot.rapid.write_variable(task, module, variable, request.value)
-
-
-@app.put("/controller/rapid/tasks/{task}/program-pointer", status_code=204)
-def rapid_set_program_pointer(task: str, request: RapidProgramPointerRequest) -> None:
-    with rapid_write_access() as robot:
-        robot.rapid.set_program_pointer(task, request.module, request.routine)
-
-
-@app.post("/controller/rapid/execution/reset-pointer", status_code=204)
-def rapid_reset_program_pointer() -> None:
-    with rapid_write_access() as robot:
-        robot.rapid.reset_program_pointer()
-
-
-@app.post("/controller/rapid/execution/start", status_code=204)
-def rapid_start() -> None:
-    with rapid_write_access() as robot:
-        robot.control_station.allow_motion_control(True)
-        robot.rapid.start()
-
-
-@app.post("/controller/rapid/execution/stop", status_code=204)
-def rapid_stop() -> None:
-    with rapid_write_access() as robot:
-        robot.rapid.stop()
 
 
 async def wait_for_browser_disconnect(websocket: WebSocket) -> None:
