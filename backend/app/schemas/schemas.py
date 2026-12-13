@@ -1,5 +1,12 @@
+from enum import Enum
+
 from pydantic import BaseModel, SecretStr
 
+
+class DisconnectStatus(Enum):
+    disconnected = 'disconnected'
+    already_disconnected = 'already_disconnected'
+    logout_unconfirmed = 'logout_unconfirmed'
 
 class ControllerConnectionRequest(BaseModel):
     base_url: str
@@ -37,3 +44,7 @@ class WriteAccessStatusResponse(BaseModel):
 class RapidProgramPointerRequest(BaseModel):
     module: str
     routine: str
+
+class ControllerDisconnectResponse(BaseModel):
+    status: DisconnectStatus
+    message: str

@@ -5,7 +5,7 @@ requires-python = ">=3.13"
 [[package]]
 name = "abb-rws-8"
 version = "0.1.0"
-source = { directory = "../../Driver-ABB-RWS-8.0/Driver-ABB-RWS-8.0" }
+source = { editable = "../Driver-ABB-RWS-8.0" }
 dependencies = [
     { name = "httpx" },
 ]
@@ -57,7 +57,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "abb-rws-8", directory = "../../Driver-ABB-RWS-8.0/Driver-ABB-RWS-8.0" },
+    { name = "abb-rws-8", editable = "../Driver-ABB-RWS-8.0" },
     { name = "fastapi", specifier = ">=0.162.7" },
     { name = "uvicorn", specifier = ">=0.54.0" },
     { name = "websockets", specifier = ">=17.4" },

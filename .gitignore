@@ -8,3 +8,7 @@ __pycache__/
 !.env.example
 node_modules/
 dist/
+
+# Local reference material; not part of this project
+/firm_2/
+/firm_2*.zip

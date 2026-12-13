@@ -1,7 +1,7 @@
 # Robot Dashboard
 
 A FastAPI and React dashboard for an ABB RobotWare 8 controller using the
-[ABB RWS Python driver](https://github.com/Rplua/Driver-RWS.8).
+Python driver included in `Driver-ABB-RWS-8.0/`.
 
 Tested with a RobotStudio virtual controller. Physical controller validation
 is pending.
@@ -10,6 +10,9 @@ is pending.
 
 - Connect to a controller using its HTTPS URL, username and password.
 - Display controller identity and disconnect the backend session.
+- Detect the RobotWare version through `GET /controller/version`.
+- Keep the client and detected version together in a `RobotSession`.
+- Report whether logout succeeded, was unconfirmed, or the session was already disconnected.
 - Read RAPID execution state once per second and after execution commands.
 - Enter a task and module, choose the demo routine main or UWU, and set its
   program pointer.
@@ -24,9 +27,9 @@ discovery and subscriptions to multiple variables are planned for a later versio
 
 ## Run the backend
 
-Requires Python 3.13 or later and uv. The backend currently installs the driver
-from a local checkout through tool.uv.sources in backend/pyproject.toml.
-Adjust that path to the directory containing the driver's pyproject.toml.
+Requires Python 3.13 or later and uv. The backend installs the bundled driver
+as an editable dependency from `../Driver-ABB-RWS-8.0`, configured through
+`tool.uv.sources` in `backend/pyproject.toml`. No separate driver clone is needed.
 
 From the repository root:
 
@@ -103,11 +106,16 @@ reload the dashboard to reconnect it.
 
 | Directory | Responsibility |
 | --- | --- |
-| backend/app | FastAPI endpoints, controller session, schemas and WebSocket forwarding. |
+| Driver-ABB-RWS-8.0 | Bundled Python driver, examples and driver documentation. |
+| backend/app/main.py | Application setup, remaining RAPID endpoints and WebSocket forwarding. |
+| backend/app/routers | Health, connection, identity, disconnection and version routes; other router files are placeholders. |
+| backend/app/services | RobotSession groups the client, RobotWare version and a per-session write lock. |
+| backend/app/schemas | API request and response models. |
+| backend/app/exception_handlers.py | Shared mapping of driver errors to HTTP responses. |
 | frontend/src/api | Typed HTTP functions and response/request types. |
 | frontend/src/pages | Connection page and dashboard. |
-| frontend/src/components | Planned home for dashboard panels. |
-| frontend/src/hooks | Planned home for reusable React state and WebSocket logic. |
+| frontend/src/components | Header, RAPID control and live-variable panels. |
+| frontend/src/hooks | Controller session, RAPID controls and live-variable/WebSocket state. |
 
 ## Checks and next phase
 
@@ -117,6 +125,18 @@ npm run build
 npm run lint
 ```
 
-The next phase is to refactor the dashboard into components and hooks while
-preserving the current behavior. The newly integrated live card still needs
-end-to-end validation against the virtual controller in the browser.
+The dashboard is split into components and hooks. Backend router extraction
+is in progress: RAPID and subscription endpoints still live in `main.py`.
+
+Only one controller session is supported per backend process. Connect/disconnect
+and write operations still use the application lock; the per-session lock is
+prepared for the next refactor. Multiple robot IDs and command queues are not
+implemented.
+
+The connection flow registers a remote control station only for RobotWare 8.
+Version detection is in place, but complete RobotWare 7 operation support is
+pending. RobotWare 8 behavior has been tested with a virtual controller only;
+a real controller still needs validation.
+
+Next steps are to finish session management, add multiple robot sessions and
+version-specific access control, and validate the full browser workflow.
