@@ -9,7 +9,7 @@ from app.schemas.schemas import (
     ControllerConnectionRequest,
     ControllerIdentityResponse,
     ControllerDisconnectResponse,
-    DisconnectStatus,
+    DisconnectStatus, ControllerConnectionResponse,
 )
 from app.services.robot_sessions import RobotSession
 logger = logging.getLogger(__name__)
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["robots"])
 
 @router.post("/controller/connect")
-def controller_connect(request: ControllerConnectionRequest, http_request : Request) -> ControllerIdentityResponse:
+def controller_connect(request: ControllerConnectionRequest, http_request : Request) -> ControllerConnectionResponse:
     with http_request.app.state.write_lock:
         if http_request.app.state.robot_session is not None:
             raise HTTPException(
@@ -41,35 +41,40 @@ def controller_connect(request: ControllerConnectionRequest, http_request : Requ
                     pincode=environ.get("ABB_RWS_PIN", "1234"),
                 )
             session = RobotSession(client=robot, robot_ware=robot_ware)
+            robot_id = str(uuid4())
 
         except Exception:
             robot.close()
             raise
 
+        http_request.app.state.robot_sessions[robot_id] = session
         http_request.app.state.robot_session = session
-        return ControllerIdentityResponse(name=name, type=controller_type)
+        return ControllerConnectionResponse(robot_id=robot_id, name=name, type=controller_type)
 
 
-@router.get("/controller/identity")
-def controller_identity(http_request: Request) -> ControllerIdentityResponse:
-    robot_session = http_request.app.state.robot_session
+@router.get("/controller/{robot_id}/identity")
+def controller_identity(http_request: Request, robot_id: str) -> ControllerIdentityResponse:
+    robot_session = http_request.app.state.robot_sessions.get(robot_id)
     if robot_session is None:
-        raise HTTPException(status_code=409, detail="Connect to a controller first")
+        raise HTTPException(status_code=404, detail="Robot session not found")
     name, controller_type = robot_session.client.controller.get_identity()
     return ControllerIdentityResponse(name=name, type=controller_type)
 
 
-@router.post("/controller/disconnect", status_code=200)
-def controller_disconnect(http_request: Request) -> ControllerDisconnectResponse:
+@router.post("/controller/{robot_id}/disconnect", status_code=200)
+def controller_disconnect(http_request: Request, robot_id: str) -> ControllerDisconnectResponse:
     with http_request.app.state.write_lock:
-        robot_session = http_request.app.state.robot_session
+        robot_session = http_request.app.state.robot_sessions.get(robot_id)
         if robot_session is None:
             return ControllerDisconnectResponse(
                 status=DisconnectStatus.already_disconnected,
                 message="Controller is already disconnected.",
             )
 
-        http_request.app.state.robot_session = None
+        del http_request.app.state.robot_sessions[robot_id]
+        if http_request.app.state.robot_session is robot_session:
+            http_request.app.state.robot_session = None
+
         try:
             robot_session.client.logout()
         except RWS8Exception as error:

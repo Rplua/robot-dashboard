@@ -48,3 +48,8 @@ class RapidProgramPointerRequest(BaseModel):
 class ControllerDisconnectResponse(BaseModel):
     status: DisconnectStatus
     message: str
+
+class ControllerConnectionResponse(BaseModel):
+    robot_id: str
+    name: str
+    type: str

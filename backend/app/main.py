@@ -29,6 +29,7 @@ app.include_router(robots_router)
 app.include_router(controller_router)
 app.add_exception_handler(RWS8Exception, handle_rws_error)
 app.state.robot_session = None
+app.state.robot_sessions = {}
 app.state.write_lock = Lock()
 
 

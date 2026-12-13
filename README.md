@@ -10,7 +10,7 @@ is pending.
 
 - Connect to a controller using its HTTPS URL, username and password.
 - Display controller identity and disconnect the backend session.
-- Detect the RobotWare version through `GET /controller/version`.
+- Detect the RobotWare version through `GET /controller/{robot_id}/version`.
 - Keep the client and detected version together in a `RobotSession`.
 - Report whether logout succeeded, was unconfirmed, or the session was already disconnected.
 - Read RAPID execution state once per second and after execution commands.
@@ -140,3 +140,15 @@ a real controller still needs validation.
 
 Next steps are to finish session management, add multiple robot sessions and
 version-specific access control, and validate the full browser workflow.
+
+## Session ID migration
+
+`POST /controller/connect` returns `robot_id`, `name` and `type`. Use that ID
+for `GET /controller/{robot_id}/identity`, `GET /controller/{robot_id}/version`
+and `POST /controller/{robot_id}/disconnect`. Unknown identity/version IDs
+return 404. Repeated disconnection returns `already_disconnected`.
+
+The ID identifies an in-memory connection and changes after reconnecting.
+Only one connection is allowed while RAPID and WebSocket routes are being
+migrated. The frontend still needs to adopt the new identity/disconnect URLs;
+its previous URLs no longer match these routes.
